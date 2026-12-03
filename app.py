@@ -382,6 +382,11 @@ st.markdown(
 		padding-bottom: 4rem;
 	}
 
+	.st-key-heatmap-scroll-container {
+		max-width: 100%;
+		overflow-x: auto;
+	}
+
 	.hero {
 		max-width: 850px;
 		margin: 2rem auto 3rem;
@@ -494,9 +499,58 @@ st.markdown(
 		color: #061214;
 	}
 
-	@media (max-width: 700px) {
+	@media (max-width: 768px) {
+		.block-container,
+		[data-testid="stMainBlockContainer"] {
+			padding-left: 0.75rem !important;
+			padding-right: 0.75rem !important;
+		}
+
+		[data-testid="stMainBlockContainer"] {
+			box-sizing: border-box;
+			max-width: 100%;
+			padding: 1.25rem 1rem 2rem;
+		}
+
+		[data-testid="stHorizontalBlock"] {
+			align-items: stretch;
+			flex-direction: column !important;
+			gap: 0.75rem;
+		}
+
+		[data-testid="stHorizontalBlock"] > [data-testid="column"] {
+			box-sizing: border-box;
+			flex: 1 1 100% !important;
+			min-width: 0 !important;
+			width: 100% !important;
+		}
+
+		[data-testid="stDataFrame"],
+		[data-testid="stTable"] {
+			max-width: 100%;
+			overflow-x: auto !important;
+		}
+
+		h1 {
+			font-size: clamp(1rem, 5vw, 1.4rem) !important;
+		}
+
+		h2 {
+			font-size: clamp(1rem, 4.5vw, 1.3rem) !important;
+		}
+
+		.hero {
+			margin: 1rem auto 2rem;
+		}
+
 		.hero h1 {
-			font-size: 2.4rem;
+			font-size: clamp(1rem, 4.8vw, 1.4rem);
+			letter-spacing: -0.04em;
+			white-space: nowrap;
+		}
+
+		.hero p {
+			font-size: 0.95rem;
 		}
 	}
 	</style>
@@ -938,9 +992,10 @@ if analyze:
 				new_risk_score,
 				os.getenv("APP_URL"),
 			)
+			st.image(image_bytes.getvalue(), use_column_width=True)
 			st.download_button(
 				label="📸 Download Share Card",
-				data=image_bytes,
+				data=image_bytes.getvalue(),
 				file_name="risk_radar_card.png",
 				mime="image/png",
 				on_click="ignore",

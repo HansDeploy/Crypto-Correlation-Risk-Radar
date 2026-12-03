@@ -120,47 +120,47 @@ def render_analysis(
 		with heatmap_tab:
 			st.subheader("Correlation Heatmap")
 			coins = list(corr_matrix.columns)
+			coin_positions = list(range(len(coins)))
 			figure: go.Figure = go.Figure(
 				data=go.Heatmap(
 					z=corr_matrix.to_numpy(),
 					x=coins,
-					y=list(corr_matrix.index),
+					y=coin_positions,
+					customdata=[[coin] * len(coins) for coin in coins],
 					colorscale="RdBu_r",
 					zmin=-1,
 					zmax=1,
 					xgap=2,
 					ygap=2,
+					texttemplate="%{z:.2f}",
+					textfont_size=14,
 					colorbar={"title": "Correlation"},
-					hovertemplate="<b>%{y} / %{x}</b><br>Correlation: %{z:.2f}<extra></extra>",
+					hovertemplate="<b>%{customdata} / %{x}</b><br>Correlation: %{z:.2f}<extra></extra>",
 				)
 			)
-			for row_index, coin_y in enumerate(corr_matrix.index):
-				for column_index, coin_x in enumerate(corr_matrix.columns):
-					correlation = corr_matrix.iat[row_index, column_index]
-					if correlation != correlation:
-						annotation_text = "—"
-						text_color = "#111820"
-					else:
-						annotation_text = f"<b>{correlation:.2f}</b>"
-						text_color = "#ffffff" if abs(correlation) >= 0.6 else "#111820"
-					figure.add_annotation(
-						x=coin_x,
-						y=coin_y,
-						text=annotation_text,
-						showarrow=False,
-						font={"color": text_color, "size": 15},
-					)
-
 			figure.update_layout(
 				template="plotly_dark",
-				height=len(selected_coins) * 50 + 200,
+				height=max(400, len(coins) * 60),
 				paper_bgcolor="rgba(0,0,0,0)",
 				plot_bgcolor="rgba(0,0,0,0)",
 				xaxis_title=None,
 				yaxis_title=None,
-				margin={"l": 20, "r": 20, "t": 20, "b": 20},
+				margin={"l": 20, "r": 20, "t": 40, "b": 20},
 			)
-			st.plotly_chart(figure, width="stretch")
+			figure.update_xaxes(tickfont={"size": 12})
+			figure.update_yaxes(
+				tickmode="array",
+				tickvals=coin_positions,
+				ticktext=coins,
+				tickfont={"size": 12},
+				autorange="reversed",
+			)
+			with st.container(key="heatmap-scroll-container"):
+				st.plotly_chart(
+					figure,
+					use_container_width=True,
+					key="correlation_heatmap",
+				)
 		with network_tab:
 			st.subheader("Correlation Network")
 			network_figure, has_edges = _build_network_figure(corr_matrix, coin_symbols)
@@ -185,7 +185,7 @@ def render_analysis(
 			st.dataframe(
 				[highest_pair],
 				hide_index=True,
-				width="stretch",
+				use_container_width=True,
 			)
 		else:
 			st.info("No valid coin pairs are available to compare.")
