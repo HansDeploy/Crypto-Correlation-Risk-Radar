@@ -116,57 +116,58 @@ def render_analysis(
 				return None
 
 		coin_symbols = coin_symbols or {}
-		heatmap_tab, network_tab = st.tabs(["Heatmap", "Network Graph"])
-		with heatmap_tab:
-			st.subheader("Correlation Heatmap")
-			coins = list(corr_matrix.columns)
-			coin_positions = list(range(len(coins)))
-			figure: go.Figure = go.Figure(
-				data=go.Heatmap(
-					z=corr_matrix.to_numpy(),
-					x=coins,
-					y=coin_positions,
-					customdata=[[coin] * len(coins) for coin in coins],
-					colorscale="RdBu_r",
-					zmin=-1,
-					zmax=1,
-					xgap=2,
-					ygap=2,
-					texttemplate="%{z:.2f}",
-					textfont_size=14,
-					colorbar={"title": "Correlation"},
-					hovertemplate="<b>%{customdata} / %{x}</b><br>Correlation: %{z:.2f}<extra></extra>",
+		with st.container(key="analysis-visualizations"):
+			heatmap_tab, network_tab = st.tabs(["Heatmap", "Network Graph"])
+			with heatmap_tab:
+				st.subheader("Correlation Heatmap")
+				coins = list(corr_matrix.columns)
+				coin_positions = list(range(len(coins)))
+				figure: go.Figure = go.Figure(
+					data=go.Heatmap(
+						z=corr_matrix.to_numpy(),
+						x=coins,
+						y=coin_positions,
+						customdata=[[coin] * len(coins) for coin in coins],
+						colorscale="RdBu_r",
+						zmin=-1,
+						zmax=1,
+						xgap=2,
+						ygap=2,
+						texttemplate="%{z:.2f}",
+						textfont_size=14,
+						colorbar={"title": "Correlation"},
+						hovertemplate="<b>%{customdata} / %{x}</b><br>Correlation: %{z:.2f}<extra></extra>",
+					)
 				)
-			)
-			figure.update_layout(
-				template="plotly_dark",
-				height=max(400, len(coins) * 60),
-				paper_bgcolor="rgba(0,0,0,0)",
-				plot_bgcolor="rgba(0,0,0,0)",
-				xaxis_title=None,
-				yaxis_title=None,
-				margin={"l": 20, "r": 20, "t": 40, "b": 20},
-			)
-			figure.update_xaxes(tickfont={"size": 12})
-			figure.update_yaxes(
-				tickmode="array",
-				tickvals=coin_positions,
-				ticktext=coins,
-				tickfont={"size": 12},
-				autorange="reversed",
-			)
-			with st.container(key="heatmap-scroll-container"):
-				st.plotly_chart(
-					figure,
-					use_container_width=True,
-					key="correlation_heatmap",
+				figure.update_layout(
+					template="plotly_dark",
+					height=max(400, len(coins) * 60),
+					paper_bgcolor="rgba(0,0,0,0)",
+					plot_bgcolor="rgba(0,0,0,0)",
+					xaxis_title=None,
+					yaxis_title=None,
+					margin={"l": 20, "r": 20, "t": 40, "b": 20},
 				)
-		with network_tab:
-			st.subheader("Correlation Network")
-			network_figure, has_edges = _build_network_figure(corr_matrix, coin_symbols)
-			st.plotly_chart(network_figure, config={"scrollZoom": True}, width="stretch")
-			if not has_edges:
-				st.caption("No pairs have a positive correlation above 0.60.")
+				figure.update_xaxes(tickfont={"size": 12})
+				figure.update_yaxes(
+					tickmode="array",
+					tickvals=coin_positions,
+					ticktext=coins,
+					tickfont={"size": 12},
+					autorange="reversed",
+				)
+				with st.container(key="heatmap-scroll-container"):
+					st.plotly_chart(
+						figure,
+						use_container_width=True,
+						key="correlation_heatmap",
+					)
+			with network_tab:
+				st.subheader("Correlation Network")
+				network_figure, has_edges = _build_network_figure(corr_matrix, coin_symbols)
+				st.plotly_chart(network_figure, config={"scrollZoom": True}, width="stretch")
+				if not has_edges:
+					st.caption("No pairs have a positive correlation above 0.60.")
 
 		top_correlations = get_top_correlations(corr_matrix)[:3]
 		highest_pair = None
@@ -180,15 +181,16 @@ def render_analysis(
 						"pair": f"{corr_matrix.index[row_index]}-{corr_matrix.columns[column_index]}",
 						"correlation": float(correlation),
 					}
-		st.subheader("Highest Correlation Pairs")
-		if highest_pair:
-			st.dataframe(
-				[highest_pair],
-				hide_index=True,
-				use_container_width=True,
-			)
-		else:
-			st.info("No valid coin pairs are available to compare.")
+		with st.container(key="desktop-highest-pairs"):
+			st.subheader("Highest Correlation Pairs")
+			if highest_pair:
+				st.dataframe(
+					[highest_pair],
+					hide_index=True,
+					use_container_width=True,
+				)
+			else:
+				st.info("No valid coin pairs are available to compare.")
 
 		off_diagonal_correlations = [
 			float(corr_matrix.iat[row_index, column_index])

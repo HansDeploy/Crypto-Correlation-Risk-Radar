@@ -387,6 +387,19 @@ st.markdown(
 		overflow-x: auto;
 	}
 
+	.st-key-heatmap-scroll-container [data-testid="stPlotlyChart"] {
+		min-width: 720px;
+	}
+
+	.st-key-mobile-analysis-summary {
+		display: none;
+	}
+
+	.st-key-mobile-analysis-summary [data-testid="stMetricValue"] {
+		font-size: clamp(2.5rem, 11vw, 4rem);
+		font-weight: 800;
+	}
+
 	.hero {
 		max-width: 850px;
 		margin: 2rem auto 3rem;
@@ -500,6 +513,17 @@ st.markdown(
 	}
 
 	@media (max-width: 768px) {
+		.st-key-mobile-analysis-summary {
+			display: block;
+		}
+
+		.st-key-analysis-visualizations,
+		.st-key-desktop-highest-pairs,
+		.st-key-desktop-risk-metrics,
+		.st-key-desktop-suggestions {
+			display: none;
+		}
+
 		.block-container,
 		[data-testid="stMainBlockContainer"] {
 			padding-left: 0.75rem !important;
@@ -529,6 +553,16 @@ st.markdown(
 		[data-testid="stTable"] {
 			max-width: 100%;
 			overflow-x: auto !important;
+		}
+
+		.stDownloadButton,
+		[data-testid="stDownloadButton"] {
+			width: 100%;
+		}
+
+		.stDownloadButton button,
+		[data-testid="stDownloadButton"] button {
+			width: 100%;
 		}
 
 		h1 {
@@ -702,8 +736,6 @@ with selector_column:
 				coin = coin_by_id[coin_id]
 				with column:
 					with st.container(border=True):
-						if coin.get("image"):
-							st.image(coin["image"], width=42)
 						st.markdown(f"**{coin['name']}**")
 						st.caption(coin["symbol"])
 						if st.button("Remove", key=f"remove_{coin_id}", width="stretch"):
@@ -754,6 +786,38 @@ if analyze:
 		analysis_results = analysis_page.render_analysis(selected_coins, coin_symbols)
 		if analysis_results is not None:
 			top_correlations, risk_score, correlation_matrix = analysis_results
+			with st.container(key="mobile-analysis-summary"):
+				st.markdown("### Portfolio Risk Score")
+				st.metric(
+					"Historical correlation risk (out of 10)",
+					f"{risk_score:.1f} / 10" if risk_score is not None else "N/A",
+				)
+				st.markdown("#### Top 3 Correlated Pairs")
+				if top_correlations:
+					for pair_index, pair_data in enumerate(top_correlations[:3]):
+						pair_label = str(pair_data["pair"])
+						pair_names = None
+						for first_index, coin_a in enumerate(correlation_matrix.index):
+							for coin_b in correlation_matrix.columns[first_index + 1 :]:
+								if pair_label == f"{coin_a}-{coin_b}":
+									pair_names = (
+										coin_by_id.get(coin_a, {}).get("name", coin_a),
+										coin_by_id.get(coin_b, {}).get("name", coin_b),
+									)
+									break
+							if pair_names:
+								break
+						display_pair = (
+							f"{escape(str(pair_names[0]))} & {escape(str(pair_names[1]))}"
+							if pair_names
+							else escape(pair_label.replace("-", " & ", 1))
+						)
+						st.markdown(
+							f"{pair_index + 1}. **{display_pair}: "
+							f"{float(pair_data['correlation']):.2f}**"
+						)
+				else:
+					st.caption("No valid coin pairs are available to compare.")
 			total_weight = sum(
 				st.session_state[f"portfolio_weight_{coin_id}"]
 				for coin_id in selected_coins
@@ -840,13 +904,15 @@ if analyze:
 						"*Estimate assumes zero correlation for suggested assets because their "
 						"historical correlations are not in the current analysis.*"
 					)
-					st.info(suggestion_text)
+					with st.container(key="desktop-suggestions"):
+						st.info(suggestion_text)
 				else:
-					st.info(
-						"### Diversification Suggestion\n\n"
-						"No additional non-stablecoin sector suggestions are available for "
-						"this portfolio."
-					)
+					with st.container(key="desktop-suggestions"):
+						st.info(
+							"### Diversification Suggestion\n\n"
+							"No additional non-stablecoin sector suggestions are available for "
+							"this portfolio."
+						)
 
 			st.markdown("### AI Insights")
 			if not top_correlations:
@@ -938,44 +1004,45 @@ if analyze:
 				except Exception as e:
 					print(f"GROQ ERROR: {e}")
 					st.warning("AI Analysis is temporarily unavailable.")
-			st.markdown("### Portfolio Risk Score")
-			score_columns = st.columns(2)
-			with score_columns[0]:
-				st.metric(
-					label="Unweighted Risk Score (Out of 10)",
-					value=f"{risk_score} / 10" if risk_score is not None else "N/A",
-				)
-			with score_columns[1]:
-				st.metric(
-					label="Weighted Risk Score (Out of 10)",
-					value=(
-						f"{weighted_risk_score} / 10"
-						if weighted_risk_score is not None
-						else "N/A"
-					),
-				)
-			if risk_score is None:
-				st.caption("An unweighted score requires valid correlations between at least two assets.")
-			else:
-				if risk_score <= 3:
-					risk_color, risk_label = "#14F195", "Low Risk"
-				elif risk_score <= 6:
-					risk_color, risk_label = "#FFD700", "Moderate Risk"
-				elif risk_score <= 8:
-					risk_color, risk_label = "#FF8C00", "High Risk"
+			with st.container(key="desktop-risk-metrics"):
+				st.markdown("### Portfolio Risk Score")
+				score_columns = st.columns(2)
+				with score_columns[0]:
+					st.metric(
+						label="Unweighted Risk Score (Out of 10)",
+						value=f"{risk_score} / 10" if risk_score is not None else "N/A",
+					)
+				with score_columns[1]:
+					st.metric(
+						label="Weighted Risk Score (Out of 10)",
+						value=(
+							f"{weighted_risk_score} / 10"
+							if weighted_risk_score is not None
+							else "N/A"
+						),
+					)
+				if risk_score is None:
+					st.caption("An unweighted score requires valid correlations between at least two assets.")
 				else:
-					risk_color, risk_label = "#FF4B4B", "Extreme Risk"
-			st.markdown(
-				f'<div style="height: 12px; width: 100%; margin-top: 8px; '
-				f'background: rgba(224, 229, 233, 0.12); border-radius: 999px; overflow: hidden;">'
-				f'<div role="progressbar" aria-valuenow="{risk_score}" aria-valuemin="0" '
-				f'aria-valuemax="10" style="height: 100%; width: {risk_score * 10 if risk_score is not None else 0}%; '
-				f'background: {risk_color if risk_score is not None else "#666"}; '
-				f'border-radius: 999px; transition: width 300ms ease;"></div></div>',
-				unsafe_allow_html=True,
-			)
-			if risk_score is not None:
-				st.caption(f"{risk_label} · based on average pairwise historical correlation")
+					if risk_score <= 3:
+						risk_color, risk_label = "#14F195", "Low Risk"
+					elif risk_score <= 6:
+						risk_color, risk_label = "#FFD700", "Moderate Risk"
+					elif risk_score <= 8:
+						risk_color, risk_label = "#FF8C00", "High Risk"
+					else:
+						risk_color, risk_label = "#FF4B4B", "Extreme Risk"
+				st.markdown(
+					f'<div style="height: 12px; width: 100%; margin-top: 8px; '
+					f'background: rgba(224, 229, 233, 0.12); border-radius: 999px; overflow: hidden;">'
+					f'<div role="progressbar" aria-valuenow="{risk_score}" aria-valuemin="0" '
+					f'aria-valuemax="10" style="height: 100%; width: {risk_score * 10 if risk_score is not None else 0}%; '
+					f'background: {risk_color if risk_score is not None else "#666"}; '
+					f'border-radius: 999px; transition: width 300ms ease;"></div></div>',
+					unsafe_allow_html=True,
+				)
+				if risk_score is not None:
+					st.caption(f"{risk_label} · based on average pairwise historical correlation")
 			image_bytes = create_share_card(
 				correlation_matrix,
 				weighted_risk_score,
@@ -992,14 +1059,19 @@ if analyze:
 				new_risk_score,
 				os.getenv("APP_URL"),
 			)
-			st.image(image_bytes.getvalue(), use_column_width=True)
-			st.download_button(
-				label="📸 Download Share Card",
-				data=image_bytes.getvalue(),
-				file_name="risk_radar_card.png",
-				mime="image/png",
-				on_click="ignore",
-			)
+			st.session_state.share_card_image = image_bytes.getvalue()
+
+
+if share_card_image := st.session_state.get("share_card_image"):
+	st.download_button(
+		label="📸 Download Share Card",
+		data=share_card_image,
+		file_name="risk_radar_card.png",
+		mime="image/png",
+		on_click="ignore",
+		width="stretch",
+	)
+
 	st.markdown(
 		'<div style="text-align: center; color: #666; font-size: 0.85rem; '
 		'margin-top: 50px;">Powered by <b>HansDeploy</b></div>',
